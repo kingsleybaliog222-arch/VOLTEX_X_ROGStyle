@@ -19,6 +19,13 @@ public class MainActivity extends Activity {
     private LinearLayout panel;
     private TextView shizukuStatus, monitor;
     private Handler handler = new Handler();
+    private final Runnable monitorUpdater = new Runnable() {
+    @Override
+    public void run() {
+        refreshMonitor();
+        handler.postDelayed(this, 3000);
+    }
+};
     private static final int REQUEST_CODE = 1001;
 
     private final Shizuku.OnRequestPermissionResultListener permissionListener =
