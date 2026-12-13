@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="voltex_black">#08090C</color>
+    <color name="voltex_card">#17191F</color>
+    <color name="voltex_white">#FFFFFF</color>
+    <color name="voltex_gray">#969BA6</color>
+    <color name="voltex_red">#FF3030</color>
+    <color name="voltex_green">#42D98A</color>
+</resources>
