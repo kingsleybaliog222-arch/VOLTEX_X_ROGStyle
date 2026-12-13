@@ -1,225 +1,302 @@
 package com.voltex.gaming;
 
-import android.app.Activity;
-import android.app.ActivityManager;
-import android.os.Bundle;
-import android.os.BatteryManager;
-import android.os.Build;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.pm.PackageManager;
-import android.widget.Button;
-import android.widget.TextView;
-import android.widget.Toast;
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.content.pm.*;
+import android.provider.Settings;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.view.*;
+import android.widget.*;
+import android.net.Uri;
 
 import rikka.shizuku.Shizuku;
+import java.util.*;
 
 public class MainActivity extends Activity {
 
+    private LinearLayout panel;
+    private TextView shizukuStatus, monitor;
+    private Handler handler = new Handler();
     private static final int REQUEST_CODE = 1001;
 
-    private TextView deviceInfo;
-    private TextView performanceInfo;
-    private TextView shizukuStatus;
-
-    private final Shizuku.OnRequestPermissionResultListener
-            permissionListener = (requestCode, grantResult) -> {
-
-        if (requestCode == REQUEST_CODE) {
-            updateShizukuStatus();
-
-            Toast.makeText(
-                    this,
-                    grantResult == PackageManager.PERMISSION_GRANTED
-                            ? "Shizuku permission granted!"
-                            : "Shizuku permission denied",
-                    Toast.LENGTH_SHORT
-            ).show();
-        }
-    };
+    private final Shizuku.OnRequestPermissionResultListener permissionListener =
+            (code, result) -> updateShizuku();
 
     private final Shizuku.OnBinderReceivedListener binderReceived =
-            this::updateShizukuStatus;
+            this::updateShizuku;
 
     private final Shizuku.OnBinderDeadListener binderDead =
-            this::updateShizukuStatus;
+            this::updateShizuku;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
 
-        deviceInfo = findViewById(R.id.deviceInfo);
-        performanceInfo = findViewById(R.id.performanceInfo);
-        shizukuStatus = findViewById(R.id.shizukuStatus);
-
-        Button boostButton = findViewById(R.id.boostButton);
-        Button shizukuButton = findViewById(R.id.shizukuButton);
-
-        Shizuku.addRequestPermissionResultListener(
-                permissionListener
-        );
-
+        Shizuku.addRequestPermissionResultListener(permissionListener);
         Shizuku.addBinderReceivedListener(binderReceived);
         Shizuku.addBinderDeadListener(binderDead);
 
-        loadDeviceInfo();
-        loadPerformanceInfo();
-        updateShizukuStatus();
-
-        boostButton.setOnClickListener(v ->
-                Toast.makeText(
-                        this,
-                        "Turbo engine is coming in the next update!",
-                        Toast.LENGTH_SHORT
-                ).show()
-        );
-
-        shizukuButton.setOnClickListener(v ->
-                connectShizuku()
-        );
+        buildDashboard();
+        updateShizuku();
+        refreshMonitor();
     }
 
-    private void loadDeviceInfo() {
-        String model = Build.MODEL;
-        String manufacturer = Build.MANUFACTURER;
-        String androidVersion = Build.VERSION.RELEASE;
+    private void buildDashboard() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.rgb(8, 9, 12));
 
-        deviceInfo.setText(
-                manufacturer.toUpperCase() + " " + model
-                        + "\nAndroid " + androidVersion
-                        + "\nVOLTEX ENGINE V1"
-        );
+        panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(22, 30, 22, 30);
+
+        scroll.addView(panel);
+        setContentView(scroll);
+
+        addText("V O L T E X", 30, Color.WHITE);
+        addText("ROG PERFORMANCE ENGINE", 13, 0xFFFF3030);
+        addText("GAMING CONTROL CENTER", 12, 0xFFAAAAAA);
+
+        addText("DEVICE STATUS", 18, Color.WHITE);
+        addText(Build.MANUFACTURER + " " + Build.MODEL
+                + "\nAndroid " + Build.VERSION.RELEASE, 15, 0xFFBBBBBB);
+
+        shizukuStatus = addText("SHIZUKU: CHECKING...", 15, 0xFFFF3030);
+        addButton("CONNECT SHIZUKU", this::connectShizuku);
+
+        addText("LIVE PERFORMANCE MONITOR", 18, Color.WHITE);
+        monitor = addText("Loading...", 15, 0xFFBBBBBB);
+
+        addButton("REFRESH MONITOR", this::refreshMonitor);
+
+        addText("QUICK BOOST", 18, Color.WHITE);
+        addText("Choose an app to open its App Info page. "
+                + "You can manually stop it there.", 13, 0xFFAAAAAA);
+        addButton("SELECT APPS TO MANAGE", this::showBoostApps);
+
+        addText("GAME LAUNCHER", 18, Color.WHITE);
+        addButton("OPEN INSTALLED GAMES", this::showGames);
+
+        addText("GAMING MODE", 18, Color.WHITE);
+        addButton("DISPLAY SETTINGS", () ->
+                openSettings(Settings.ACTION_DISPLAY_SETTINGS));
+
+        addButton("BATTERY SETTINGS", () ->
+                openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS));
+
+        addButton("WI-FI SETTINGS", () ->
+                openSettings(Settings.ACTION_WIFI_SETTINGS));
+
+        addText("VOLTEX V1 | ROG EDITION", 12, 0xFFFF3030);
     }
 
-    private void loadPerformanceInfo() {
+    private TextView addText(String value, int size, int color) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextSize(size);
+        text.setTextColor(color);
+        text.setPadding(4, 14, 4, 14);
 
-        ActivityManager manager =
-                (ActivityManager) getSystemService(
-                        Context.ACTIVITY_SERVICE
+        if (size >= 18) {
+            text.setTypeface(null, Typeface.BOLD);
+        }
+
+        panel.addView(text);
+        return text;
+    }
+
+    private void addButton(String label, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setTextColor(Color.WHITE);
+        button.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(0xFFB82020)
+        );
+        button.setOnClickListener(v -> action.run());
+
+        LinearLayout.LayoutParams params =
+                new LinearLayout.LayoutParams(
+                        -1, -2
                 );
+        params.setMargins(0, 8, 0, 8);
+        panel.addView(button, params);
+    }
+
+    private void updateShizuku() {
+        if (shizukuStatus == null) return;
+
+        if (!Shizuku.pingBinder()) {
+            shizukuStatus.setText("SHIZUKU: DISCONNECTED");
+            return;
+        }
+
+        if (Shizuku.checkSelfPermission()
+                == PackageManager.PERMISSION_GRANTED) {
+            shizukuStatus.setText("SHIZUKU: CONNECTED AND AUTHORIZED");
+        } else {
+            shizukuStatus.setText("SHIZUKU: PERMISSION REQUIRED");
+        }
+    }
+
+    private void connectShizuku() {
+        if (!Shizuku.pingBinder()) {
+            toast("Start Shizuku first!");
+            return;
+        }
+
+        if (Shizuku.checkSelfPermission()
+                == PackageManager.PERMISSION_GRANTED) {
+            updateShizuku();
+            toast("Shizuku is already authorized!");
+        } else {
+            Shizuku.requestPermission(REQUEST_CODE);
+        }
+    }
+
+    private void refreshMonitor() {
+        ActivityManager manager =
+                (ActivityManager) getSystemService(ACTIVITY_SERVICE);
 
         ActivityManager.MemoryInfo memory =
                 new ActivityManager.MemoryInfo();
 
         manager.getMemoryInfo(memory);
 
-        long totalRam = memory.totalMem / (1024 * 1024);
-        long availableRam = memory.availMem / (1024 * 1024);
+        long total = memory.totalMem / 1048576;
+        long available = memory.availMem / 1048576;
+        long used = total - available;
 
-        int cores = Runtime.getRuntime()
-                .availableProcessors();
+        int cores = Runtime.getRuntime().availableProcessors();
 
         Intent battery = registerReceiver(
                 null,
                 new IntentFilter(Intent.ACTION_BATTERY_CHANGED)
         );
 
-        String batteryText = "Unavailable";
+        String temperature = "Unavailable";
+        String level = "Unavailable";
 
         if (battery != null) {
-            int temperature = battery.getIntExtra(
-                    BatteryManager.EXTRA_TEMPERATURE, -1
-            );
+            int temp = battery.getIntExtra(
+                    BatteryManager.EXTRA_TEMPERATURE, -1);
+            int percent = battery.getIntExtra(
+                    BatteryManager.EXTRA_LEVEL, -1);
 
-            if (temperature >= 0) {
-                batteryText = (temperature / 10.0) + " °C";
-            }
+            if (temp >= 0) temperature = (temp / 10.0) + " °C";
+            if (percent >= 0) level = percent + "%";
         }
 
-        performanceInfo.setText(
-                "TOTAL RAM: " + totalRam + " MB"
-                + "\nAVAILABLE RAM: " + availableRam + " MB"
+        monitor.setText(
+                "RAM USED: " + used + " MB"
+                + "\nRAM AVAILABLE: " + available + " MB"
+                + "\nTOTAL RAM: " + total + " MB"
                 + "\nCPU CORES: " + cores
-                + "\nBATTERY TEMPERATURE: " + batteryText
+                + "\nBATTERY: " + level
+                + "\nBATTERY TEMPERATURE: " + temperature
         );
     }
 
-    private void updateShizukuStatus() {
+    private List<ApplicationInfo> getLaunchableApps() {
+        List<ApplicationInfo> result = new ArrayList<>();
+        PackageManager pm = getPackageManager();
 
-        if (!Shizuku.pingBinder()) {
-            shizukuStatus.setText("● DISCONNECTED");
-            shizukuStatus.setTextColor(
-                    getColor(R.color.voltex_red)
-            );
+        List<ApplicationInfo> apps =
+                pm.getInstalledApplications(0);
+
+        for (ApplicationInfo app : apps) {
+            if ((app.flags & ApplicationInfo.FLAG_SYSTEM) != 0) {
+                continue;
+            }
+
+            Intent launch = pm.getLaunchIntentForPackage(
+                    app.packageName);
+
+            if (launch != null) result.add(app);
+        }
+
+        return result;
+    }
+
+    private void showBoostApps() {
+        List<ApplicationInfo> apps = getLaunchableApps();
+        PackageManager pm = getPackageManager();
+
+        List<String> names = new ArrayList<>();
+        for (ApplicationInfo app : apps) {
+            names.add(pm.getApplicationLabel(app).toString());
+        }
+
+        if (names.isEmpty()) {
+            toast("No manageable apps found.");
             return;
         }
 
-        if (Shizuku.isPreV11()) {
-            shizukuStatus.setText(
-                    "● UNSUPPORTED SHIZUKU VERSION"
-            );
+        new AlertDialog.Builder(this)
+                .setTitle("Choose an app")
+                .setItems(names.toArray(new String[0]),
+                        (dialog, which) -> {
+                            ApplicationInfo selected = apps.get(which);
+
+                            Intent intent = new Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + selected.packageName)
+                            );
+                            startActivity(intent);
+                        })
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void showGames() {
+        List<ApplicationInfo> apps = getLaunchableApps();
+        PackageManager pm = getPackageManager();
+
+        List<ApplicationInfo> games = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+
+        for (ApplicationInfo app : apps) {
+            if ((app.flags & ApplicationInfo.FLAG_IS_GAME) != 0) {
+                games.add(app);
+                names.add(pm.getApplicationLabel(app).toString());
+            }
+        }
+
+        if (games.isEmpty()) {
+            toast("No games detected. Check that your games are installed.");
             return;
         }
 
-        if (Shizuku.checkSelfPermission()
-                == PackageManager.PERMISSION_GRANTED) {
+        new AlertDialog.Builder(this)
+                .setTitle("VOLTEX GAME LAUNCHER")
+                .setItems(names.toArray(new String[0]),
+                        (dialog, which) -> {
+                            Intent launch = pm.getLaunchIntentForPackage(
+                                    games.get(which).packageName);
+                            if (launch != null) startActivity(launch);
+                        })
+                .setNegativeButton("CLOSE", null)
+                .show();
+    }
 
-            shizukuStatus.setText("● CONNECTED - AUTHORIZED");
-            shizukuStatus.setTextColor(
-                    getColor(R.color.voltex_green)
-            );
-
-        } else {
-            shizukuStatus.setText(
-                    "● CONNECTED - PERMISSION REQUIRED"
-            );
-            shizukuStatus.setTextColor(
-                    getColor(R.color.voltex_red)
-            );
+    private void openSettings(String action) {
+        try {
+            startActivity(new Intent(action));
+        } catch (Exception e) {
+            toast("This setting is unavailable on this device.");
         }
     }
 
-    private void connectShizuku() {
-
-        if (!Shizuku.pingBinder()) {
-            Toast.makeText(
-                    this,
-                    "Start Shizuku first!",
-                    Toast.LENGTH_LONG
-            ).show();
-            return;
-        }
-
-        if (Shizuku.isPreV11()) {
-            Toast.makeText(
-                    this,
-                    "Please update Shizuku.",
-                    Toast.LENGTH_LONG
-            ).show();
-            return;
-        }
-
-        if (Shizuku.checkSelfPermission()
-                == PackageManager.PERMISSION_GRANTED) {
-
-            updateShizukuStatus();
-            return;
-        }
-
-        Shizuku.requestPermission(REQUEST_CODE);
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-
-        if (shizukuStatus != null) {
-            updateShizukuStatus();
-        }
+    private void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     @Override
     protected void onDestroy() {
-
-        Shizuku.removeRequestPermissionResultListener(
-                permissionListener
-        );
-
+        Shizuku.removeRequestPermissionResultListener(permissionListener);
         Shizuku.removeBinderReceivedListener(binderReceived);
         Shizuku.removeBinderDeadListener(binderDead);
-
+        handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
 }
