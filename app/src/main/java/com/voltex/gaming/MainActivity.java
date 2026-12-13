@@ -5,7 +5,6 @@ import android.app.ActivityManager;
 import android.os.Bundle;
 import android.os.BatteryManager;
 import android.os.Build;
-import android.os.PowerManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -40,10 +39,10 @@ public class MainActivity extends Activity {
         }
     };
 
-    private final Runnable binderReceived =
+    private final Shizuku.OnBinderReceivedListener binderReceived =
             this::updateShizukuStatus;
 
-    private final Runnable binderDead =
+    private final Shizuku.OnBinderDeadListener binderDead =
             this::updateShizukuStatus;
 
     @Override
